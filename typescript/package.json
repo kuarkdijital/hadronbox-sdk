@@ -1,0 +1,58 @@
+{
+  "name": "@hadronbox/sdk",
+  "version": "0.1.0",
+  "description": "Official TypeScript SDK for the hadronbox.tr API: machines, commands, files, preview ports, services and snapshots",
+  "keywords": [
+    "hadronbox",
+    "sandbox",
+    "microvm",
+    "ai-agents",
+    "code-execution",
+    "sdk"
+  ],
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Kuark Dijital",
+  "homepage": "https://hadronbox.tr/docs/sdk",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kuarkdijital/hadronbox-sdk.git",
+    "directory": "typescript"
+  },
+  "bugs": {
+    "url": "https://github.com/kuarkdijital/hadronbox-sdk/issues"
+  },
+  "engines": {
+    "node": ">=20.3"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "check:pack": "node scripts/check-pack.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "26.1.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

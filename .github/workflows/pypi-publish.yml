@@ -1,0 +1,116 @@
+# Publishes hadronbox (python/) to PyPI when a py-v* tag is pushed. Two jobs:
+#
+#   build   — no id-token, no environment: checks the tag, runs the tests, builds the sdist + wheel with pinned tools,
+#             runs `twine check` and uploads the two files as an artifact (their sha256 sums as a job output).
+#   publish — the only job that can request an OIDC token (id-token: write), gated by the pypi-publish environment
+#             (reviewer approval). It runs no project code: it downloads the artifact, verifies the sha256 sums and
+#             the file names, then uploads with pypa/gh-action-pypi-publish (trusted publishing; attestations on).
+#
+# Auth: PyPI Trusted Publishing (OIDC). No API token and no other secret exists for this workflow. PyPI checks the
+# OIDC token against the trusted publisher configured for the project (for the first release: a "pending" publisher):
+#   owner kuarkdijital, repository hadronbox-sdk, workflow pypi-publish.yml, environment pypi-publish.
+name: pypi-publish
+
+on:
+  push:
+    tags: ['py-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: python
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      sums: ${{ steps.sums.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Tag, version and branch
+        id: meta
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          NAME="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["name"])')"
+          CODE_VERSION="$(python -c 'import runpy; print(runpy.run_path("hadronbox/_version.py")["__version__"])')"
+          if [ "$NAME" != "hadronbox" ]; then echo "::error::project name is '$NAME', expected 'hadronbox'"; exit 1; fi
+          if [ "$TAG" != "py-v$VERSION" ]; then
+            echo "::error::tag '$TAG' does not match pyproject version '$VERSION' (expected tag 'py-v$VERSION')"; exit 1
+          fi
+          if [ "$CODE_VERSION" != "$VERSION" ]; then
+            echo "::error::hadronbox/_version.py says '$CODE_VERSION', pyproject.toml '$VERSION'"; exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::tag '$TAG' ($GITHUB_SHA) is not on main"; exit 1
+          fi
+          STATUS="$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/hadronbox/$VERSION/json")"
+          if [ "$STATUS" = "200" ]; then echo "::error::hadronbox $VERSION is already on PyPI"; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: |
+          python -m pip install --disable-pip-version-check -q -r requirements-test.txt
+          python -W error -m pytest -q -p no:cacheprovider
+      - name: Build (sdist + wheel)
+        run: |
+          python -m pip install --disable-pip-version-check -q build==1.6.1 twine==7.0.0
+          python -m build --outdir ../release .
+          python -m twine check --strict ../release/*
+      - name: Checksums
+        id: sums
+        working-directory: release
+        run: |
+          ls
+          SUMS="$(sha256sum * | tr '\n' ';')"
+          echo "sums=$SUMS" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-dist
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-dist
+          path: dist
+      - name: Verify the files
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cd dist
+          EXPECTED="$(printf 'hadronbox-%s-py3-none-any.whl\nhadronbox-%s.tar.gz\n' "$VERSION" "$VERSION")"
+          [ "$(ls | sort)" = "$EXPECTED" ] || { echo "::error::unexpected files: $(ls | tr '\n' ' ')"; exit 1; }
+          printf '%s' "$SUMS" | tr ';' '\n' | sed '/^$/d' | sha256sum --check --strict
+      - name: Publish (Trusted Publishing)
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+          attestations: true

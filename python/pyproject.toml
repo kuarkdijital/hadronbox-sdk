@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hadronbox"
+version = "0.1.0"
+description = "Official Python SDK for hadronbox.tr: isolated Linux machines for AI agents (create, exec, files, ports, snapshots)"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "hadronbox", email = "destek@hadronbox.tr" }]
+keywords = ["hadronbox", "sandbox", "ai-agents", "microvm", "code-execution"]
+dependencies = ["httpx>=0.27,<1"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Framework :: AsyncIO",
+  "Topic :: Software Development :: Libraries",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://hadronbox.tr"
+Documentation = "https://hadronbox.tr/docs/sdk"
+Changelog = "https://github.com/kuarkdijital/hadronbox-sdk/blob/main/python/CHANGELOG.md"
+Source = "https://github.com/kuarkdijital/hadronbox-sdk"
+Issues = "https://github.com/kuarkdijital/hadronbox-sdk/issues"
+
+[tool.setuptools]
+packages = ["hadronbox"]
+
+[tool.setuptools.package-data]
+hadronbox = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["error"]
